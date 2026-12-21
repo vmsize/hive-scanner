@@ -1,11 +1,11 @@
--- hive_list_webhook.luau — own hive picture + bee type list (icon, name, count)
--- Renders the local player's hive as a PNG (honeycomb cells with bee faces,
--- body colors, level with mutation tint, beequip icons, gifted stars) plus a
--- right-hand list of bee types with counts, and posts the image to a Discord
--- webhook.
+-- hive_list_webhook.luau — hive picture + bee type list (icon, name, count)
+-- Renders one hive as a PNG (honeycomb cells with bee faces, body colors,
+-- level with mutation tint, beequip icons, gifted stars) plus a right-hand
+-- list of bee types with counts, and posts the image to a Discord webhook.
 --
--- The webhook is NOT stored in this file. Set it before loading:
+-- Nothing personal is stored in this file. Set before loading:
 --   getgenv().HIVE_WEBHOOK = "https://discord.com/api/webhooks/..."
+--   getgenv().HIVE_TARGET = "SomePlayer"  -- optional; omit for own hive
 --   loadstring(game:HttpGet("<raw url of this file>"))()
 
 local ENV = (typeof(getgenv) == "function" and getgenv()) or _G
@@ -13,6 +13,14 @@ local WEBHOOK_URL = ENV and ENV.HIVE_WEBHOOK
 if type(WEBHOOK_URL) ~= "string" or WEBHOOK_URL == "" then
     warn("[hive] missing webhook: set getgenv().HIVE_WEBHOOK before loading")
     return
+end
+-- Optional target: hive owner nickname/display name on the server; empty = local player's hive.
+local HIVE_TARGET = ENV and ENV.HIVE_TARGET
+if type(HIVE_TARGET) == "string" then
+    HIVE_TARGET = HIVE_TARGET:gsub("^%s+", ""):gsub("%s+$", "")
+    if HIVE_TARGET == "" then HIVE_TARGET = nil end
+else
+    HIVE_TARGET = nil
 end
 -- 75px is plenty for a 50px face / 26px beequip and decodes ~4x faster than 150px.
 local ICON_SIZE = "75x75"
@@ -533,17 +541,36 @@ table.sort(hives, function(a, b)
     return na < nb
 end)
 
--- This variant renders only the local player's hive.
-local ownHive = nil
-for _, h in ipairs(hives) do
-    if h.isOwn then ownHive = h end
-end
-if ownHive then
-    hives = { ownHive }
+-- Pick the hive to render: HIVE_TARGET's hive when specified, otherwise own.
+local picked = nil
+if HIVE_TARGET then
+    local want = HIVE_TARGET:lower()
+    for _, h in ipairs(hives) do
+        local names = { h.ownerName, h.ownerDisplay }
+        for _, nm in ipairs(names) do
+            if type(nm) == "string" and nm:lower() == want then
+                picked = h
+                break
+            end
+        end
+        if picked then break end
+    end
+    if not picked then
+        warn("[hive] target player's hive not found: " .. HIVE_TARGET)
+        return
+    end
 else
-    warn("[hive] own hive not found, falling back to the first hive")
-    hives = { hives[1] }
+    for _, h in ipairs(hives) do
+        if h.isOwn then picked = h end
+    end
+    if picked then
+        -- own hive
+    else
+        warn("[hive] own hive not found, falling back to the first hive")
+        picked = hives[1]
+    end
 end
+hives = { picked }
 
 -- Rebuild the icon list from the kept hive only.
 allIconIds = {}
