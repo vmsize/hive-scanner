@@ -595,11 +595,12 @@ do
             local key = normType(e.type)
             local row = byType[key]
             if not row then
-                row = { name = e.name, icon = e.icon, tint = e.faceTint, count = 0 }
+                row = { name = e.name, icon = e.icon, tint = e.faceTint, count = 0, gifted = 0 }
                 byType[key] = row
                 beeTypeList[#beeTypeList + 1] = row
             end
             row.count = row.count + 1
+            if e.gifted then row.gifted = row.gifted + 1 end
         end
     end
     table.sort(beeTypeList, function(a, b)
@@ -1428,9 +1429,16 @@ local function render()
                 { r = 0.91, g = 0.88, b = 0.81 })
         end
         drawText(lx + 18 + iconSz + 12, mid - 7, row.name, 2, 232, 224, 206)
-        local cnt = "x" .. tostring(row.count)
-        local cw = (#cnt * 6 - 1) * 2
-        drawText(lx + LIST_W - 18 - cw, mid - 7, cnt, 2, 255, 205, 90)
+        -- Two counts: gray = total bees of this type, yellow (right) = gifted among them.
+        local cntTotal = "x" .. tostring(row.count)
+        local cntGift = "x" .. tostring(row.gifted or 0)
+        local cwGift = (#cntGift * 6 - 1) * 2
+        local cwTotal = (#cntTotal * 6 - 1) * 2
+        local gap = 12
+        local gx = lx + LIST_W - 18 - cwGift
+        local tx = gx - gap - cwTotal
+        drawText(tx, mid - 7, cntTotal, 2, 168, 160, 148)
+        drawText(gx, mid - 7, cntGift, 2, 255, 205, 90)
     end
 end
 
